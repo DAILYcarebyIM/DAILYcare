@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
   <meta http-equiv="Pragma" content="no-cache"/>
   <meta http-equiv="Expires" content="0"/>
-  <!-- v20261126111500 -->
+  <!-- v20261202162000 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAILYcare — Sistema de Gestão</title>
 <style>
@@ -7262,6 +7262,10 @@ const FORMAS_REC = [
 function renderComissoes(){
   const pg = document.getElementById('pg-comissoes');
   if(!pg) return;
+  if(!DB.ids.com) DB.ids.com = (DB.comissoes||[]).length + 1;
+  try{ _renderComissoesInner(pg); } catch(e){ pg.innerHTML='<div class="card"><p style="color:#c0392b;font-size:13px">Erro ao carregar comissões: '+e.message+'</p></div>'; }
+}
+function _renderComissoesInner(pg){
   const coms = DB.comissoes||[];
   const total = coms.reduce((s,c)=>s+c.valor,0);
   // sumário por marca
@@ -7298,7 +7302,7 @@ function renderComissoes(){
 }
 
 function renderComissoesLista(coms){
-  const sorted=[...coms].sort((a,b)=>b.data.localeCompare(a.data));
+  const sorted=[...coms].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   return '<table style="width:100%;border-collapse:collapse">'
     +'<thead><tr>'
     +'<th style="text-align:left;padding:6px 4px;font-size:11px;color:#888;font-weight:500;border-bottom:1px solid #eee">Data</th>'
@@ -7340,6 +7344,7 @@ function guardarComissao(){
     document.getElementById('com-btn-cancelar').style.display='none';
   } else {
     if(!DB.comissoes) DB.comissoes=[];
+    if(!DB.ids.com) DB.ids.com=(DB.comissoes.length||0)+1;
     DB.comissoes.push({id:'com'+DB.ids.com++,data,marca,valor,forma,notas});
   }
   save();
