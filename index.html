@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
   <meta http-equiv="Pragma" content="no-cache"/>
   <meta http-equiv="Expires" content="0"/>
-  <!-- v20261202162000 -->
+  <!-- v20261204104000 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAILYcare — Sistema de Gestão</title>
 <style>
@@ -7315,7 +7315,7 @@ function renderComissoesLista(coms){
     +sorted.map(c=>{
       const formaLabel=(FORMAS_REC.find(f=>f.v===c.forma)||{l:c.forma||'—'}).l;
       return '<tr>'
-        +'<td style="padding:7px 4px;font-size:12px;white-space:nowrap">'+fmtData(c.data)+'</td>'
+        +'<td style="padding:7px 4px;font-size:12px;white-space:nowrap">'+(c.data?new Date(c.data+'T00:00:00').toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'}):c.data||'—')+'</td>'
         +'<td style="padding:7px 4px;font-size:12px;font-weight:600">'+c.marca+'</td>'
         +'<td style="padding:7px 4px;font-size:13px;font-weight:700;text-align:right;color:#1a6b1a">'+fmt(c.valor)+'</td>'
         +'<td style="padding:7px 4px;font-size:11px;color:#888">'+formaLabel+'</td>'
