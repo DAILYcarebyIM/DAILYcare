@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
   <meta http-equiv="Pragma" content="no-cache"/>
   <meta http-equiv="Expires" content="0"/>
-  <!-- v20261204104000 -->
+  <!-- v20261217163500 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAILYcare — Sistema de Gestão</title>
 <style>
@@ -5253,7 +5253,11 @@ function cancelEditE(){ editingEntradaId=null; renderEntradas(); }
 function saveEditE(id){
   const e=DB.entradas.find(x=>x.id===id); if(!e) return;
   e.data=document.getElementById('ee-data').value;
+  const qtyAntiga=e.qty||0;
   e.qty=parseInt(document.getElementById('ee-qty').value)||e.qty;
+  // ajustar o stock pela diferença de quantidade
+  const pStock=DB.produtos.find(x=>x.id===e.prodId);
+  if(pStock && e.qty!==qtyAntiga) pStock.stock+=(e.qty-qtyAntiga);
   e.custo=parseFloat(document.getElementById('ee-c').value)||0;
   e.pvp=parseFloat(document.getElementById('ee-pvp').value)||0;
   e.fornecedor=getFornVal('ee');
@@ -5531,6 +5535,7 @@ function abrirEditEncomenda(encId){
     prodId:e.prodId, prodNome:e.prodNome, qty:e.qty,
     custo:e.custo, pvp:e.pvp, consig:e.consig||false,
     marca:e.marca||'', bonus:e.bonus||false,
+    qtyBonus:e.qtyBonus||0,
     _editId:e.id // para saber que é edição
   }));
   // fechar outros formulários
@@ -5580,7 +5585,7 @@ function guardarEncomenda(){
     const antigas=DB.entradas.filter(e=>e.encomendaId===editId);
     antigas.forEach(e=>{
       const p=DB.produtos.find(x=>x.id===e.prodId);
-      if(p) p.stock-=e.qty; // reverter stock
+      if(p) p.stock-=(e.qty||0)+(e.qtyBonus||0); // reverter stock (inclui unidades de bónus)
     });
     DB.entradas=DB.entradas.filter(e=>e.encomendaId!==editId);
     delete f.dataset.editEncId;
