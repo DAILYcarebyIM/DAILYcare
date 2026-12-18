@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
   <meta http-equiv="Pragma" content="no-cache"/>
   <meta http-equiv="Expires" content="0"/>
-  <!-- v20261217163500 -->
+  <!-- v20261218123000 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAILYcare — Sistema de Gestão</title>
 <style>
@@ -7264,6 +7264,37 @@ const FORMAS_REC = [
   {v:'outro', l:'Outro'},
 ];
 
+
+// ── Comissões: encomenda associada (só para controlo; não altera os cálculos) ──
+const FORMAS_PRODUTO = ['desconto_encomenda','encomenda_produtos'];
+function comEncGrupos(){
+  const g={};
+  (DB.entradas||[]).forEach(e=>{
+    if(e.acerto||!e.encomendaId) return;
+    if(!g[e.encomendaId]) g[e.encomendaId]={id:e.encomendaId,data:e.data||'',forn:e.fornecedor||'',fat:e.fatura||'',tot:0};
+    g[e.encomendaId].tot+=(e.custo||0)*(e.qty||0);
+  });
+  return g;
+}
+function comEncOptions(sel){
+  const fd=d=>d?d.split('-').reverse().join('/'):'—';
+  return '<option value="">-- sem encomenda associada --</option>'
+    + Object.values(comEncGrupos()).sort((a,b)=>b.data.localeCompare(a.data)).map(x=>
+        '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+fd(x.data)+' · '+(x.forn||'sem fornecedor')+' · '+(x.fat||'sem fatura')+' · '+fmt(x.tot)+'</option>'
+      ).join('');
+}
+function comEncLabel(id){
+  const x=id?comEncGrupos()[id]:null;
+  if(!x) return '<span style="color:#bbb">—</span>';
+  const fd=x.data?x.data.split('-').reverse().join('/'):'—';
+  return fd+(x.fat?'<div style="font-size:10px;color:#aaa">'+x.fat+'</div>':'');
+}
+function comToggleEnc(){
+  const f=document.getElementById('com-forma')?.value||'';
+  const w=document.getElementById('com-enc-wrap');
+  if(w) w.style.display=FORMAS_PRODUTO.includes(f)?'block':'none';
+}
+
 function renderComissoes(){
   const pg = document.getElementById('pg-comissoes');
   if(!pg) return;
@@ -7292,10 +7323,12 @@ function _renderComissoesInner(pg){
     +MARCAS_COM.map(m=>'<option value="'+m+'">'+m+'</option>').join('')
     +'</select></div>'
     +'<div><label class="lb">Valor (€)</label><input type="number" id="com-valor" placeholder="0.00" step="0.01" min="0" style="width:100%"/></div>'
-    +'<div><label class="lb">Forma de recebimento</label><select id="com-forma" style="width:100%">'
+    +'<div><label class="lb">Forma de recebimento</label><select id="com-forma" style="width:100%" onchange="comToggleEnc()">'
     +FORMAS_REC.map(f=>'<option value="'+f.v+'">'+f.l+'</option>').join('')
     +'</select></div>'
     +'</div>'
+    +'<div id="com-enc-wrap" style="margin-bottom:10px"><label class="lb">Encomenda onde o desconto foi feito (opcional, só para controlo)</label>'
+    +'<select id="com-enc" style="width:100%">'+comEncOptions('')+'</select></div>'
     +'<div style="margin-bottom:10px"><label class="lb">Notas (opcional)</label><input type="text" id="com-notas" placeholder="ex: campanha trimestral" style="width:100%"/></div>'
     +'<div style="display:flex;gap:8px;margin-bottom:16px">'
     +'<button class="btn pri" id="com-btn-guardar" onclick="guardarComissao()">Guardar comissão</button>'
@@ -7315,6 +7348,7 @@ function renderComissoesLista(coms){
     +'<th style="text-align:right;padding:6px 4px;font-size:11px;color:#888;font-weight:500;border-bottom:1px solid #eee">Valor</th>'
     +'<th style="text-align:left;padding:6px 4px;font-size:11px;color:#888;font-weight:500;border-bottom:1px solid #eee">Forma</th>'
     +'<th style="text-align:left;padding:6px 4px;font-size:11px;color:#888;font-weight:500;border-bottom:1px solid #eee">Notas</th>'
+    +'<th style="text-align:left;padding:6px 4px;font-size:11px;color:#888;font-weight:500;border-bottom:1px solid #eee">Encomenda</th>'
     +'<th style="padding:6px 4px;border-bottom:1px solid #eee"></th>'
     +'</tr></thead><tbody>'
     +sorted.map(c=>{
@@ -7325,6 +7359,7 @@ function renderComissoesLista(coms){
         +'<td style="padding:7px 4px;font-size:13px;font-weight:700;text-align:right;color:#1a6b1a">'+fmt(c.valor)+'</td>'
         +'<td style="padding:7px 4px;font-size:11px;color:#888">'+formaLabel+'</td>'
         +'<td style="padding:7px 4px;font-size:11px;color:#888">'+((c.notas||'').length>40?c.notas.slice(0,40)+'...':c.notas||'—')+'</td>'
+        +'<td style="padding:7px 4px;font-size:11px;color:#888">'+comEncLabel(c.encomendaId)+'</td>'
         +'<td style="padding:7px 4px;white-space:nowrap">'
         +'<button class="btn sm" onclick="editarComissao(\''+c.id+'\')">✏</button> '
         +'<button class="btn sm" style="color:#c0392b" onclick="apagarComissao(\''+c.id+'\')">🗑</button>'
@@ -7339,24 +7374,24 @@ function guardarComissao(){
   const valor=parseFloat(document.getElementById('com-valor')?.value)||0;
   const forma=document.getElementById('com-forma')?.value||'';
   const notas=document.getElementById('com-notas')?.value||'';
+  const encomendaId=FORMAS_PRODUTO.includes(forma)?(document.getElementById('com-enc')?.value||''):'';
   if(!data||!marca||valor<=0){ comAlerta('Preenche data, marca e valor.','al-err'); return; }
   const btn=document.getElementById('com-btn-guardar');
   const editId=btn?.dataset?.editId||null;
   if(editId){
     const idx=(DB.comissoes||[]).findIndex(c=>c.id===editId);
-    if(idx>=0) DB.comissoes[idx]={...DB.comissoes[idx],data,marca,valor,forma,notas};
-    btn.textContent='Guardar comissão'; btn.dataset.editId='';
-    document.getElementById('com-btn-cancelar').style.display='none';
+    if(idx>=0) DB.comissoes[idx]={...DB.comissoes[idx],data,marca,valor,forma,notas,encomendaId};
   } else {
     if(!DB.comissoes) DB.comissoes=[];
-    if(!DB.ids.com) DB.ids.com=(DB.comissoes.length||0)+1;
-    DB.comissoes.push({id:'com'+DB.ids.com++,data,marca,valor,forma,notas});
+    // ID sempre único, mesmo que o contador esteja desatualizado
+    let nCom=DB.ids.com||1;
+    while(DB.comissoes.some(c=>c.id==='com'+nCom)) nCom++;
+    DB.ids.com=nCom+1;
+    DB.comissoes.push({id:'com'+nCom,data,marca,valor,forma,notas,encomendaId});
   }
   save();
-  document.getElementById('com-valor').value='';
-  document.getElementById('com-notas').value='';
+  renderComissoes();
   comAlerta('✓ Comissão guardada.','al-suc');
-  document.getElementById('com-lista').innerHTML=renderComissoesLista(DB.comissoes);
 }
 
 function editarComissao(id){
@@ -7366,24 +7401,24 @@ function editarComissao(id){
   document.getElementById('com-valor').value=c.valor.toFixed(2);
   document.getElementById('com-forma').value=c.forma||'desconto_encomenda';
   document.getElementById('com-notas').value=c.notas||'';
+  const enc=document.getElementById('com-enc');
+  if(enc) enc.innerHTML=comEncOptions(c.encomendaId||'');
+  comToggleEnc();
   const btn=document.getElementById('com-btn-guardar');
   btn.textContent='Guardar alterações'; btn.dataset.editId=id;
   document.getElementById('com-btn-cancelar').style.display='';
+  document.getElementById('com-form-bloco')?.scrollIntoView({behavior:'smooth',block:'center'});
 }
 
 function cancelarEditComissao(){
-  document.getElementById('com-valor').value='';
-  document.getElementById('com-notas').value='';
-  const btn=document.getElementById('com-btn-guardar');
-  btn.textContent='Guardar comissão'; btn.dataset.editId='';
-  document.getElementById('com-btn-cancelar').style.display='none';
+  renderComissoes();
 }
 
 function apagarComissao(id){
   if(!confirm('Apagar esta comissão?')) return;
   DB.comissoes=(DB.comissoes||[]).filter(c=>c.id!==id);
   save();
-  document.getElementById('com-lista').innerHTML=(DB.comissoes.length===0?'<p style="color:#999;font-size:13px">Sem comissões registadas.</p>':renderComissoesLista(DB.comissoes));
+  renderComissoes();
 }
 
 function comAlerta(msg,cls){
